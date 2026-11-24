@@ -11,6 +11,7 @@ import 'core/app_globals.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final config = AppConfigProvider();
+
   await config.load();
   
   final journal = JournalProvider(() => config.client);
