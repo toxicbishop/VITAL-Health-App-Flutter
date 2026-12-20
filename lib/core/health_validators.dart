@@ -44,6 +44,18 @@ class HealthValidators {
     }
   }
 
+  /// Validates that [url] is an HTTPS Google Apps Script Web App URL.
+  static bool isValidScriptUrl(String url) {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return false;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || !uri.isAbsolute) return false;
+    return uri.scheme == 'https' &&
+        uri.host == 'script.google.com' &&
+        uri.path.isNotEmpty &&
+        uri.path != '/';
+  }
+
   // --- Calculations ---
 
   /// Calculates BMI from weight (kg) and height (cm).

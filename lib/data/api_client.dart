@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../core/health_validators.dart';
 import 'models.dart';
 
 class ApiClient {
@@ -8,10 +9,13 @@ class ApiClient {
   ApiClient({required this.scriptUrl});
 
   Future<bool> _post(Map<String, dynamic> payload) async {
+    if (!HealthValidators.isValidScriptUrl(scriptUrl)) {
+      return false;
+    }
     try {
       final response = await http
           .post(
-            Uri.parse(scriptUrl),
+            Uri.parse(scriptUrl.trim()),
             body: jsonEncode(payload),
           )
           .timeout(const Duration(seconds: 15));

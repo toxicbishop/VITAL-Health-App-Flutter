@@ -47,15 +47,22 @@ function doPost(e) {
     }
 
     if (data.type === "PROFILE") {
-      var ts = data.timestamp ? new Date(data.timestamp) : new Date();
-      return _handleProfile(data, ts);
+      var profileTs = data.timestamp ? new Date(data.timestamp) : new Date();
+      if (isNaN(profileTs.getTime())) {
+        return _json({ status: "error", message: "Invalid 'timestamp'" });
+      }
+      return _handleProfile(data, profileTs);
     }
 
     // Default: Handle as a Log Entry (Create/Update)
     var ts = data.timestamp ? new Date(data.timestamp) : new Date();
+    if (isNaN(ts.getTime())) {
+      return _json({ status: "error", message: "Invalid 'timestamp'" });
+    }
     return _handleLog(data, ts);
   } catch (err) {
-    return _json({ status: "error", message: String(err) });
+    console.error(err);
+    return _json({ status: "error", message: "Internal server error" });
   }
 }
 
@@ -70,17 +77,17 @@ function _handleLog(data, ts) {
   var existingRow = _findRowByUid(sheet, uid);
 
   var rowData = [
-    uid,
+    _safeCell(uid),
     Utilities.formatDate(ts, tz, "yyyy-MM-dd"),
     Utilities.formatDate(ts, tz, "HH:mm:ss"),
-    data.type,
-    _nullable(data.value),
-    _nullable(data.unit),
-    _nullable(data.weight),
-    _nullable(data.bp_sys),
-    _nullable(data.bp_dia),
-    _nullable(data.hr),
-    _nullable(data.notes),
+    _safeCell(data.type),
+    _safeCell(data.value),
+    _safeCell(data.unit),
+    _safeCell(data.weight),
+    _safeCell(data.bp_sys),
+    _safeCell(data.bp_dia),
+    _safeCell(data.hr),
+    _safeCell(data.notes),
   ];
 
   if (existingRow > 0) {
@@ -111,7 +118,7 @@ function _handleProfile(data, ts) {
   var sheet = _ensureSheet(PROFILE_SHEET, PROFILE_HEADERS);
   var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
   var nowStr = Utilities.formatDate(ts, tz, "yyyy-MM-dd HH:mm:ss");
-  var name = String(data.name).trim();
+  var name = _safeCell(String(data.name).trim());
 
   if (sheet.getLastRow() > 1) {
     var row = 2;
@@ -128,7 +135,7 @@ function _findRowByUid(sheet, uid) {
   if (sheet.getLastRow() < 2) return -1;
   var data = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues();
   for (var i = 0; i < data.length; i++) {
-    if (data[i][0] == uid) return i + 2;
+    if (String(data[i][0]) === String(uid)) return i + 2;
   }
   return -1;
 }
@@ -145,8 +152,12 @@ function _ensureSheet(name, headers) {
   return sheet;
 }
 
-function _nullable(v) {
-  return v === null || v === undefined ? "" : v;
+function _safeCell(v) {
+  if (v === null || v === undefined) return "";
+  if (typeof v === "string" && /^[=+\-@\t\r]/.test(v)) {
+    return "'" + v;
+  }
+  return v;
 }
 
 function _json(obj) {

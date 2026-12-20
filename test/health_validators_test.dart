@@ -251,4 +251,55 @@ void main() {
       expect(HealthValidators.classifyBP(119, 79), 'Normal');
     });
   });
+
+  // ─── Apps Script URL Validation ──────────────────────────────
+
+  group('Apps Script URL validation', () {
+    test('accepts valid HTTPS Apps Script URL', () {
+      expect(
+        HealthValidators.isValidScriptUrl(
+          'https://script.google.com/macros/s/AKfycb123456/exec',
+        ),
+        isTrue,
+      );
+    });
+
+    test('rejects HTTP Apps Script URL', () {
+      expect(
+        HealthValidators.isValidScriptUrl(
+          'http://script.google.com/macros/s/AKfycb123456/exec',
+        ),
+        isFalse,
+      );
+    });
+
+    test('rejects host spoofing via query parameter', () {
+      expect(
+        HealthValidators.isValidScriptUrl(
+          'https://evil.example/?next=script.google.com/macros/s/abc/exec',
+        ),
+        isFalse,
+      );
+    });
+
+    test('rejects host spoofing via subdomain', () {
+      expect(
+        HealthValidators.isValidScriptUrl(
+          'https://script.google.com.evil.example/macros/s/abc/exec',
+        ),
+        isFalse,
+      );
+    });
+
+    test('rejects bare origin without path', () {
+      expect(
+        HealthValidators.isValidScriptUrl('https://script.google.com'),
+        isFalse,
+      );
+    });
+
+    test('rejects empty string', () {
+      expect(HealthValidators.isValidScriptUrl('   '), isFalse);
+    });
+  });
 }

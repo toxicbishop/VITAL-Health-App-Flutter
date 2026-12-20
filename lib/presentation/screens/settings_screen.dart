@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter/services.dart';
 import '../../core/app_globals.dart';
+import '../../core/health_validators.dart';
 import '../providers/app_config_provider.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -347,11 +348,20 @@ class SettingsScreen extends StatelessWidget {
               backgroundColor: _primaryBlack(context),
             ),
             onPressed: () {
-              Navigator.pop(ctx);
-              if (controller.text.trim().isNotEmpty) {
-                // Update with existing name and new url
-                cfg.setConfig(controller.text.trim(), cfg.userName);
+              final nextUrl = controller.text.trim();
+              if (!HealthValidators.isValidScriptUrl(nextUrl)) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Please enter a valid HTTPS Google Apps Script URL',
+                    ),
+                  ),
+                );
+                return;
               }
+              Navigator.pop(ctx);
+              // Update with existing name and new url
+              cfg.setConfig(nextUrl, cfg.userName);
             },
             child: Text('Save', style: TextStyle(color: _creamBg(context))),
           ),

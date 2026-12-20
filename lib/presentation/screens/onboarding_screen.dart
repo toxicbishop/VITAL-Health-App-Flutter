@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/app_globals.dart';
+import '../../core/health_validators.dart';
 import '../providers/app_config_provider.dart';
 
 Color get _creamBg => AppGlobals.isDark ? const Color(0xFF1A1714) : const Color(0xFFF5F3EC);
@@ -37,8 +38,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         setState(() => _step = 1);
         return;
       case 1:
-        if (!_url.text.contains('script.google.com')) {
-          setState(() => _error = 'Please enter a valid Apps Script URL');
+        if (!HealthValidators.isValidScriptUrl(_url.text)) {
+          setState(() => _error = 'Please enter a valid HTTPS Google Apps Script URL');
           return;
         }
         setState(() => _step = 2);

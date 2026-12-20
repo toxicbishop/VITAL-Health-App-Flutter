@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, Query
 
 from ..models import ProfileCreate, ProfileUpdate
-from ..sheets import get_worksheet, sheet_to_records, update_row
+from ..sheets import append_row, get_worksheet, sheet_to_records, update_row
 
 router = APIRouter(prefix="/profile", tags=["Profile"])
 TAB = "profile"
@@ -34,7 +34,7 @@ def upsert_profile(data: ProfileCreate, sheet_id: str = Query(...)):
         now,
     ]
     if not records:
-        ws.append_row(row, value_input_option="USER_ENTERED")
+        append_row(ws, row)
         return {"message": "Profile created"}
     update_data = data.model_dump()
     update_row(ws, 2, update_data)

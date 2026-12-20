@@ -1,3 +1,6 @@
+import logging
+import re
+
 import gspread
 from fastapi import HTTPException
 from google.oauth2.service_account import Credentials
@@ -5,12 +8,22 @@ from gspread.exceptions import APIError, SpreadsheetNotFound, WorksheetNotFound
 
 from .config import CREDENTIALS_FILE, TAB_HEADERS
 
+logger = logging.getLogger(__name__)
+
 SCOPES = [
     "https://www.googleapis.com/auth/spreadsheets",
-    "https://www.googleapis.com/auth/drive",
 ]
 
+_SHEET_ID_RE = re.compile(r"^[a-zA-Z0-9_-]{20,100}$")
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
 _client = None
+
+
+def _sanitize_cell(value):
+    if isinstance(value, str) and value.startswith(_FORMULA_PREFIXES):
+        return f"'{value}"
+    return value
 
 
 def get_sheet_client():
@@ -22,7 +35,7 @@ def get_sheet_client():
 
 
 def _validate_sheet_id(sheet_id: str):
-    if not sheet_id or len(sheet_id) < 20:
+    if not sheet_id or not _SHEET_ID_RE.fullmatch(sheet_id):
         raise HTTPException(status_code=400, detail="Invalid sheet_id")
 
 
@@ -36,17 +49,18 @@ def get_worksheet(sheet_id: str, tab_name: str):
     except SpreadsheetNotFound:
         raise HTTPException(status_code=404, detail="Spreadsheet not found")
     except APIError as e:
-        raise HTTPException(status_code=502, detail=f"Google Sheets API error: {e}")
+        logger.exception("Google Sheets API error for sheet_id=%s: %s", sheet_id, e)
+        raise HTTPException(status_code=502, detail="Google Sheets API error")
     headers = TAB_HEADERS[tab_name]
     try:
         ws = spreadsheet.worksheet(tab_name)
     except WorksheetNotFound:
         ws = spreadsheet.add_worksheet(title=tab_name, rows=1000, cols=len(headers))
-        ws.update("A1", [headers], value_input_option="USER_ENTERED")
+        ws.update("A1", [headers], value_input_option="RAW")
         return ws
     existing = ws.row_values(1)
     if existing != headers:
-        ws.update("A1", [headers], value_input_option="USER_ENTERED")
+        ws.update("A1", [headers], value_input_option="RAW")
     return ws
 
 
@@ -55,7 +69,8 @@ def sheet_to_records(worksheet) -> list[dict]:
 
 
 def append_row(worksheet, row: list):
-    worksheet.append_row(row, value_input_option="USER_ENTERED")
+    sanitized = [_sanitize_cell(cell) for cell in row]
+    worksheet.append_row(sanitized, value_input_option="RAW")
 
 
 def find_row_by_id(worksheet, record_id: str) -> tuple[int, dict | None]:
@@ -73,10 +88,10 @@ def update_row(worksheet, row_index: int, data: dict):
         if header in data:
             updates.append({
                 "range": gspread.utils.rowcol_to_a1(row_index, col_index),
-                "values": [[data[header]]],
+                "values": [[_sanitize_cell(data[header])]],
             })
     if updates:
-        worksheet.batch_update(updates, value_input_option="USER_ENTERED")
+        worksheet.batch_update(updates, value_input_option="RAW")
 
 
 def delete_row(worksheet, row_index: int):
